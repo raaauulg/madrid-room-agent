@@ -39,6 +39,9 @@
           <button type="button" id="btnOpenCustomSearch" class="btn btn-secondary">
             + Búsqueda Aparte
           </button>
+          <button type="button" id="btnOpenArch" class="btn btn-secondary">
+            Arquitectura LangGraph
+          </button>
         </div>
 
         <div class="run-actions">
@@ -113,6 +116,60 @@
           <article class="kpi-card kpi-highlight-brand">
             <span class="kpi-label">Favoritas / Respuestas</span>
             <strong id="kpiFavReplies" class="kpi-num">0 / 0</strong>
+          </article>
+        </div>
+      </section>
+
+      <!-- 5-Stage LangGraph Conversion Funnel Strip -->
+      <section id="funnelStrip" class="funnel-strip" aria-label="Embudo de conversión del pipeline LangGraph">
+        <div class="funnel-header">
+          <span class="funnel-title">Pipeline LangGraph · Embudo de Conversión</span>
+          <span id="funnelRunMeta" class="funnel-meta">Última ejecución</span>
+        </div>
+        <div class="funnel-grid">
+          <article class="funnel-stage">
+            <div class="funnel-stage-top">
+              <span class="funnel-stage-name">1. Ingesta Multi-Fuente</span>
+              <span id="funnelScrapedPct" class="funnel-pct" title="Volumen inicial capturado">100%</span>
+            </div>
+            <strong id="funnelScraped" class="funnel-count">0</strong>
+            <span class="funnel-sub">MCP + Chrome CDP</span>
+          </article>
+
+          <article class="funnel-stage">
+            <div class="funnel-stage-top">
+              <span class="funnel-stage-name">2. Filtro Duro</span>
+              <span id="funnelHardPct" class="funnel-pct" title="Conversión desde Ingesta Multi-Fuente">0%</span>
+            </div>
+            <strong id="funnelHard" class="funnel-count">0</strong>
+            <span class="funnel-sub">0 tokens</span>
+          </article>
+
+          <article class="funnel-stage">
+            <div class="funnel-stage-top">
+              <span class="funnel-stage-name">3. Triaje Haiku 5.5</span>
+              <span id="funnelTriagePct" class="funnel-pct" title="Conversión desde Filtro Duro">0%</span>
+            </div>
+            <strong id="funnelTriage" class="funnel-count">0</strong>
+            <span class="funnel-sub">Lotes x10</span>
+          </article>
+
+          <article class="funnel-stage">
+            <div class="funnel-stage-top">
+              <span class="funnel-stage-name">4. Visión RAM + Sonnet 5.5</span>
+              <span id="funnelDeepPct" class="funnel-pct" title="Conversión desde Triaje Haiku">0%</span>
+            </div>
+            <strong id="funnelDeep" class="funnel-count">0</strong>
+            <span class="funnel-sub">Multimodal</span>
+          </article>
+
+          <article class="funnel-stage funnel-stage-final">
+            <div class="funnel-stage-top">
+              <span class="funnel-stage-name">5. Contacto &amp; Cola</span>
+              <span id="funnelOutreachPct" class="funnel-pct" title="Conversión desde Evaluación Profunda">0%</span>
+            </div>
+            <strong id="funnelOutreach" class="funnel-count">0</strong>
+            <span class="funnel-sub">Auto + 1-Click</span>
           </article>
         </div>
       </section>
@@ -476,6 +533,185 @@
           <button type="submit" id="btnLaunchCustomSearch" class="btn btn-primary">Lanzar Búsqueda Aparte</button>
         </footer>
       </form>
+    </div>
+  </dialog>
+
+  <!-- Interactive LangGraph Architecture Modal (MANDATORY: closedby="any" + open with showModal()) -->
+  <dialog id="archDialog" closedby="any" aria-labelledby="archDialogTitle" class="modal-dialog modal-xl">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <h2 id="archDialogTitle">Arquitectura LangGraph · StateGraph(NightAgentState)</h2>
+          <p class="dialog-subtitle">Flujo de 9 nodos con enrutamiento condicional, evaluación multimodal y persistencia SQLite WAL.</p>
+        </div>
+        <button type="button" class="btn-icon" data-close-dialog="archDialog" aria-label="Cerrar arquitectura">
+          &times;
+        </button>
+      </header>
+
+      <div class="dialog-body arch-body">
+        <div class="arch-mode-bar" role="group" aria-label="Modo de ejecución del grafo">
+          <span class="arch-mode-label">Modo del grafo:</span>
+          <button type="button" class="btn btn-sm arch-mode-btn active" data-arch-mode="full_night" aria-pressed="true">
+            full_night (Noche Completa)
+          </button>
+          <button type="button" class="btn btn-sm arch-mode-btn" data-arch-mode="scrape_and_eval_only" aria-pressed="false">
+            scrape_and_eval_only (Solo Evaluar)
+          </button>
+          <button type="button" class="btn btn-sm arch-mode-btn" data-arch-mode="send_queued_only" aria-pressed="false">
+            send_queued_only (Enviar Cola)
+          </button>
+        </div>
+
+        <div class="arch-layout">
+          <div class="arch-graph-panel">
+            <div class="arch-graph-caption">
+              <span><code>StateGraph(NightAgentState)</code></span>
+              <span>Pulsa cualquier nodo para inspeccionarlo</span>
+            </div>
+            <svg id="archGraphSvg" class="arch-svg" viewBox="0 0 560 712" role="img" aria-label="Diagrama interactivo de nodos LangGraph">
+              <defs>
+                <marker id="archArrowDefault" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" class="arch-marker-default" />
+                </marker>
+                <marker id="archArrowActive" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" class="arch-marker-active" />
+                </marker>
+              </defs>
+
+              <!-- Directed & Conditional Edges -->
+              <path class="arch-edge" data-arch-edge="START->harvest_market" d="M 280 48 L 280 74" />
+              <path class="arch-edge arch-edge-dashed" data-arch-edge="START->dispatch_messages" d="M 350 31 L 520 31 Q 538 31 538 49 L 538 486 Q 538 502 520 502 L 455 502 L 455 508" />
+              <path class="arch-edge" data-arch-edge="harvest_market->hard_filter" d="M 280 120 L 280 144" />
+              <path class="arch-edge" data-arch-edge="hard_filter->fast_triage" d="M 280 190 L 280 214" />
+              <path class="arch-edge" data-arch-edge="fast_triage->enrich_details" d="M 280 260 L 280 284" />
+              <path class="arch-edge" data-arch-edge="enrich_details->deep_multimodal_eval" d="M 280 330 L 280 354" />
+              <path class="arch-edge" data-arch-edge="deep_multimodal_eval->draft_messages" d="M 280 400 L 280 424" />
+              <path class="arch-edge arch-edge-dashed" data-arch-edge="draft_messages->mark_pending_1click" d="M 230 470 L 135 508" />
+              <path class="arch-edge arch-edge-dashed" data-arch-edge="draft_messages->dispatch_messages" d="M 330 470 L 425 508" />
+              <path class="arch-edge" data-arch-edge="mark_pending_1click->finalize_run" d="M 135 556 L 235 592" />
+              <path class="arch-edge" data-arch-edge="dispatch_messages->finalize_run" d="M 425 556 L 325 592" />
+              <path class="arch-edge" data-arch-edge="finalize_run->END" d="M 280 638 L 280 664" />
+
+              <!-- Edge route labels -->
+              <text x="290" y="64" class="arch-edge-label">_route_entry</text>
+              <text x="448" y="23" class="arch-edge-label">send_queued_only</text>
+              <text x="118" y="486" class="arch-edge-label">scrape_and_eval_only</text>
+              <text x="378" y="486" class="arch-edge-label">full_night</text>
+
+              <!-- Nodes -->
+              <g class="arch-node arch-node-terminal" data-arch-node="START" tabindex="0" role="button" aria-label="Nodo START">
+                <rect x="210" y="14" width="140" height="34" rx="17" />
+                <text x="280" y="35" text-anchor="middle" class="arch-node-title">START</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="harvest_market" tabindex="0" role="button" aria-label="Nodo harvest_market">
+                <rect x="155" y="74" width="250" height="46" rx="10" />
+                <text x="280" y="94" text-anchor="middle" class="arch-node-title">harvest_market</text>
+                <text x="280" y="111" text-anchor="middle" class="arch-node-sub">MCP · Apify · Email · Chrome CDP</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="hard_filter" tabindex="0" role="button" aria-label="Nodo hard_filter">
+                <rect x="155" y="144" width="250" height="46" rx="10" />
+                <text x="280" y="164" text-anchor="middle" class="arch-node-title">hard_filter</text>
+                <text x="280" y="181" text-anchor="middle" class="arch-node-sub">Reglas YAML deterministas · 0 tokens</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="fast_triage" tabindex="0" role="button" aria-label="Nodo fast_triage">
+                <rect x="155" y="214" width="250" height="46" rx="10" />
+                <text x="280" y="234" text-anchor="middle" class="arch-node-title">fast_triage</text>
+                <text x="280" y="251" text-anchor="middle" class="arch-node-sub">Claude Haiku 5.5 · Lotes x10</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="enrich_details" tabindex="0" role="button" aria-label="Nodo enrich_details">
+                <rect x="155" y="284" width="250" height="46" rx="10" />
+                <text x="280" y="304" text-anchor="middle" class="arch-node-title">enrich_details</text>
+                <text x="280" y="321" text-anchor="middle" class="arch-node-sub">Idealista MCP + Fotos Chrome CDP</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="deep_multimodal_eval" tabindex="0" role="button" aria-label="Nodo deep_multimodal_eval">
+                <rect x="155" y="354" width="250" height="46" rx="10" />
+                <text x="280" y="374" text-anchor="middle" class="arch-node-title">deep_multimodal_eval</text>
+                <text x="280" y="391" text-anchor="middle" class="arch-node-sub">Visión RAM + Sonnet 5.5 + Sub-scores</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="draft_messages" tabindex="0" role="button" aria-label="Nodo draft_messages">
+                <rect x="155" y="424" width="250" height="46" rx="10" />
+                <text x="280" y="444" text-anchor="middle" class="arch-node-title">draft_messages</text>
+                <text x="280" y="461" text-anchor="middle" class="arch-node-sub">Sonnet 5.5 · Auto + Reserva 1-Click</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="mark_pending_1click" tabindex="0" role="button" aria-label="Nodo mark_pending_1click">
+                <rect x="25" y="508" width="220" height="48" rx="10" />
+                <text x="135" y="528" text-anchor="middle" class="arch-node-title">mark_pending_1click</text>
+                <text x="135" y="545" text-anchor="middle" class="arch-node-sub">Cola manual en Dashboard</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="dispatch_messages" tabindex="0" role="button" aria-label="Nodo dispatch_messages">
+                <rect x="315" y="508" width="220" height="48" rx="10" />
+                <text x="425" y="528" text-anchor="middle" class="arch-node-title">dispatch_messages</text>
+                <text x="425" y="545" text-anchor="middle" class="arch-node-sub">Playwright CDP · Anti-CAPTCHA</text>
+              </g>
+
+              <g class="arch-node" data-arch-node="finalize_run" tabindex="0" role="button" aria-label="Nodo finalize_run">
+                <rect x="155" y="592" width="250" height="46" rx="10" />
+                <text x="280" y="612" text-anchor="middle" class="arch-node-title">finalize_run</text>
+                <text x="280" y="629" text-anchor="middle" class="arch-node-sub">Cierre de ejecución y métricas SQLite</text>
+              </g>
+
+              <g class="arch-node arch-node-terminal" data-arch-node="END" tabindex="0" role="button" aria-label="Nodo END">
+                <rect x="210" y="664" width="140" height="34" rx="17" />
+                <text x="280" y="685" text-anchor="middle" class="arch-node-title">END</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="arch-inspector-col">
+            <section class="arch-inspector-card" aria-live="polite" aria-label="Inspector del nodo seleccionado">
+              <div class="arch-inspector-header">
+                <div>
+                  <span class="arch-inspector-kicker">Inspector de Nodo</span>
+                  <h3 id="archNodeTitle" class="arch-inspector-title">harvest_market</h3>
+                </div>
+                <span id="archNodeTier" class="arch-tier-badge">Multi-Fuente</span>
+              </div>
+
+              <p id="archNodeDesc" class="arch-inspector-desc"></p>
+
+              <dl class="arch-meta-grid">
+                <div class="arch-meta-item">
+                  <dt>Módulo Python</dt>
+                  <dd><code id="archNodeModule"></code></dd>
+                </div>
+                <div class="arch-meta-item">
+                  <dt>Concurrencia / Ritmo</dt>
+                  <dd id="archNodeConcurrency"></dd>
+                </div>
+                <div class="arch-meta-item">
+                  <dt>Lecturas SQLite WAL</dt>
+                  <dd id="archNodeReads"></dd>
+                </div>
+                <div class="arch-meta-item">
+                  <dt>Escrituras SQLite WAL</dt>
+                  <dd id="archNodeWrites"></dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="arch-state-panel" aria-label="Estado compartido NightAgentState">
+              <div class="arch-state-header">
+                <h3><code>NightAgentState</code> (TypedDict)</h3>
+                <span class="arch-state-subtitle">Estado propagado entre nodos</span>
+              </div>
+              <div id="archStateChips" class="arch-state-chips"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="archDialog">Cerrar</button>
+      </footer>
     </div>
   </dialog>
 

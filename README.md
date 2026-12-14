@@ -12,15 +12,20 @@
 
 ---
 
+<p align="center">
+  <img src="docs/assets/demo-walkthrough.gif" alt="Demostración interactiva de Madrid Room Agent" width="100%">
+</p>
+
 ## Tabla de Contenidos
 
 1. [Resumen Ejecutivo y Aspectos Arquitectónicos](#resumen-ejecutivo-y-aspectos-arquitectónicos)
-2. [Máquina de Estados en LangGraph (`NightAgentState` y Topología)](#máquina-de-estados-en-langgraph-nightagentstate-y-topología)
-3. [Enrutamiento LLM por Niveles de Coste y Embudo Multimodal](#enrutamiento-llm-por-niveles-de-coste-y-embudo-multimodal)
-4. [Ingesta Multi-Fuente (MCP + Apify + IMAP + Playwright CDP) y Persistencia SQLite WAL](#ingesta-multi-fuente-mcp--apify--imap--playwright-cdp-y-persistencia-sqlite-wal)
-5. [Seguridad Human-in-the-Loop, Respeto Anti-Bot y Cola 1-Click](#seguridad-human-in-the-loop-respeto-anti-bot-y-cola-1-click)
-6. [Estructura del Repositorio, Inicio Rápido y Configuración](#estructura-del-repositorio-inicio-rápido-y-configuración)
-7. [Aviso Legal y Uso Responsable](#aviso-legal-y-uso-responsable)
+2. [Demostración Visual y Resultados de Ejemplo](#demostración-visual-y-resultados-de-ejemplo)
+3. [Máquina de Estados en LangGraph (`NightAgentState` y Topología)](#máquina-de-estados-en-langgraph-nightagentstate-y-topología)
+4. [Enrutamiento LLM por Niveles de Coste y Embudo Multimodal](#enrutamiento-llm-por-niveles-de-coste-y-embudo-multimodal)
+5. [Ingesta Multi-Fuente (MCP + Apify + IMAP + Playwright CDP) y Persistencia SQLite WAL](#ingesta-multi-fuente-mcp--apify--imap--playwright-cdp-y-persistencia-sqlite-wal)
+6. [Seguridad Human-in-the-Loop, Respeto Anti-Bot y Cola 1-Click](#seguridad-human-in-the-loop-respeto-anti-bot-y-cola-1-click)
+7. [Estructura del Repositorio, Inicio Rápido y Configuración](#estructura-del-repositorio-inicio-rápido-y-configuración)
+8. [Aviso Legal y Uso Responsable](#aviso-legal-y-uso-responsable)
 
 ---
 
@@ -37,6 +42,38 @@ En lugar de delegar todo el volumen de anuncios a un modelo grande con navegaci�
 - **Visión Multimodal Efímera *Zero-Disk* en RAM**: Las fotografías de los candidatos se descargan asíncronamente en memoria con `httpx`, se validan por *magic bytes*, MIME real y límite estricto de 4 MB (`_MAX_IMAGE_BYTES`), y se codifican directamente a Base64 sin escribir ficheros temporales en disco.
 - **Ingesta Multi-Fuente y Deduplicación Canónica**: `harvest_all_sources` (`src/connectors/aggregator.py`) unifica servidores MCP remotos/locales, Apify MCP/REST v2, alertas de correo IMAP y recolección por navegador Chrome CDP, consolidando registros mediante normalización de URL (`canonicalize_url`) y huella SHA-256 (`_compute_fingerprint`).
 - **Seguridad Human-in-the-Loop y Cero Evasión Anti-Bot**: El navegador se conecta en modo visible (`headless=False`) preferentemente al Chrome habitual del usuario vía CDP (`127.0.0.1:9222`). Ante cualquier señal de verificación humana (`detect_human_verification`), el agente **aborta el envío automático de inmediato**, transiciona la ejecución a `paused_captcha` y deriva los mensajes pendientes a la **Cola 1-Click** del Dashboard.
+
+---
+
+## Demostración Visual y Resultados de Ejemplo
+
+Las siguientes capturas de alta resolución provienen directamente del Centro de Control ejecutándose con el *seeder* sintético (`seed-demo` + `DEMO_MODE=1`, sin claves de API ni datos personales):
+
+![Centro de Control Nocturno y Embudo de Conversión](docs/assets/01-control-center-overview.png)
+*Vista principal del Dashboard: KPIs en tiempo real (`1.248` anuncios escaneados → `64` evaluados multimodalmente → `22` enviados + `6` en cola 1-Click), barra de embudo de 5 etapas y tarjetas con etiquetas visuales y subpuntuaciones.*
+
+| Evaluación Multimodal y Desglose (`DeepEvaluation`) | Inspector Interactivo de LangGraph (`StateGraph`) |
+| :---: | :---: |
+| ![Evaluación Multimodal](docs/assets/02-multimodal-room-evaluation.png) | ![Inspector LangGraph](docs/assets/03-interactive-langgraph-inspector.png) |
+| Galería fotográfica, 4 métricas desglosadas (*Calidad/Precio, Ubicación, Habitación, Convivencia*), pros/alertas y borrador de mensaje personalizado. | Topología SVG de `build_night_agent_graph()`, selector de rutas condicionales (`full_night`, `scrape_and_eval_only`, `send_queued_only`) e inspector de nodos/SQLite. |
+
+| Búsqueda Puntual (*Ad-Hoc*) y Consola en Vivo |
+| :---: |
+| ![Búsqueda Aparte y Consola](docs/assets/04-adhoc-search-and-live-console.png) |
+| Modal de consulta puntual (`POST /api/run/custom-search`) superpuesto a la bitácora en directo (`events_log`) sin sobrescribir `config/filters.yaml`. |
+
+### Probar el Modo Demo en Local (sin API Key)
+
+```powershell
+uv run python -m src.main seed-demo
+$env:DEMO_MODE = "1"; uv run python -m src.main dashboard
+```
+
+```bash
+# En Linux / macOS:
+uv run python -m src.main seed-demo
+DEMO_MODE=1 uv run python -m src.main dashboard
+```
 
 ---
 
@@ -197,8 +234,11 @@ El subsistema de navegador (`src/sender/browser_session.py` y `src/sender/messag
 madrid-room-agent-portfolio/
 ├── .env.example                       # Plantilla de credenciales y puerto del Dashboard
 ├── .gitignore
+├── LICENSE                            # Licencia MIT
 ├── pyproject.toml                     # Dependencias y metadatos (Python >= 3.12, uv)
 ├── README.md
+├── docs/
+│   └── assets/                        # Capturas Retina y GIF animado de demostración
 ├── config/
 │   ├── settings.yaml                  # Modelos Claude, conectores MCP/Apify, pacing y Chrome CDP
 │   ├── filters.example.yaml           # Plantilla de filtros (presupuesto, zonas, palabras clave)
@@ -211,9 +251,10 @@ madrid-room-agent-portfolio/
 │   ├── login_session.py               # Asistente CLI de login persistente
 │   ├── open_chrome_login.ps1          # Lanzador PowerShell de Chrome CDP para login
 │   ├── run_tonight.ps1                # Lanzador PowerShell del ciclo nocturno
+│   ├── seed_demo_data.py              # Script standalone para poblar SQLite en modo demo
 │   └── start_dashboard.ps1            # Lanzador PowerShell del Dashboard FastAPI
 └── src/
-    ├── main.py                        # Entrypoint CLI (dashboard, run-night, login)
+    ├── main.py                        # Entrypoint CLI (dashboard, run-night, login, seed-demo)
     ├── agent/
     │   ├── evaluator.py               # Triaje Haiku, Visión RAM, Deep Eval Sonnet y Custom Search
     │   ├── graph.py                   # LangGraph StateGraph, NightAgentState y NightRunManager
@@ -227,14 +268,15 @@ madrid-room-agent-portfolio/
     ├── core/
     │   ├── config.py                  # Carga de .env y secciones YAML
     │   ├── database.py                # Repositorio SQLite WAL (listings, night_runs, events_log)
+    │   ├── demo_seed.py               # Generador determinista de datos demo sin PII
     │   └── models.py                  # Modelos Pydantic v2 (RoomListing, TriageResult, DeepEvaluation, DraftedMessage)
     ├── sender/
     │   ├── browser_session.py         # Sesión Chrome CDP / Playwright y detect_human_verification
     │   ├── market_harvester.py        # Escaneo de distritos y enriquecimiento de DOM/fotos
     │   └── message_dispatcher.py      # Despacho nocturno escalonado y fallback 1-Click
     └── web/
-        ├── app.py                     # API FastAPI + APScheduler
-        └── static/                    # Interfaz web del Centro de Control (HTML/CSS/JS)
+        ├── app.py                     # API FastAPI + APScheduler (incluye DEMO_MODE)
+        └── static/                    # Interfaz web del Centro de Control (HTML/CSS/JS + demo/*.webp)
 ```
 
 ### Inicio Rápido (*Quickstart*)

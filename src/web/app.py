@@ -273,6 +273,7 @@ async def get_status() -> dict[str, Any]:
 
     anthropic_key = dotenv_vals.get("ANTHROPIC_API_KEY") or _get_env_value(env_settings, "anthropic_api_key")
     apify_token = dotenv_vals.get("APIFY_API_TOKEN") or _get_env_value(env_settings, "apify_api_token")
+    demo_mode = os.getenv("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
 
     kpis = db.get_kpis()
     cfg = load_all_config()
@@ -282,10 +283,11 @@ async def get_status() -> dict[str, Any]:
     return {
         "kpis": kpis,
         "is_running": bool(manager.is_running),
-        "env_configured": _is_valid_anthropic_key(anthropic_key),
+        "env_configured": True if demo_mode else _is_valid_anthropic_key(anthropic_key),
         "apify_configured": bool((apify_token or "").strip()),
-        "browser_profile_ready": _browser_profile_ready(),
+        "browser_profile_ready": True if demo_mode else _browser_profile_ready(),
         "login_window_active": _login_window_active,
+        "demo_mode": demo_mode,
         "max_messages_per_night": max_messages,
         "schedule": {
             "auto_start_cron_hour": schedule_cfg.get("auto_start_cron_hour"),

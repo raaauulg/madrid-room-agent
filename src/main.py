@@ -96,6 +96,21 @@ def cmd_login(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_demo(args: argparse.Namespace) -> int:
+    """Populate the local SQLite database with sanitized demo showcase data."""
+    from src.core.demo_seed import seed_demo_database
+
+    summary = seed_demo_database(reset=not args.no_reset)
+    print(
+        f"[Madrid Room Agent] Base de datos demo lista (run_id={summary['run_id']}): "
+        f"total={summary['total_listings']}, evaluados={summary['evaluated_count']}, "
+        f"visibles={summary['visible_listings']}, enviados={summary['messages_sent']}, "
+        f"pendientes_1click={summary['pending_1click']}, favoritos={summary['favorites']}, "
+        f"respuestas={summary['replies']}, eventos={summary['events_logged']}"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="madrid-room-agent",
@@ -126,6 +141,17 @@ def build_parser() -> argparse.ArgumentParser:
     # login
     subparsers.add_parser("login", help="Abre Chrome persistente para iniciar sesión en Idealista.")
 
+    # seed-demo
+    p_seed = subparsers.add_parser(
+        "seed-demo",
+        help="Puebla la base de datos SQLite con datos ficticios de demostración.",
+    )
+    p_seed.add_argument(
+        "--no-reset",
+        action="store_true",
+        help="Mantiene los datos existentes si la base de datos ya contiene anuncios.",
+    )
+
     return parser
 
 
@@ -145,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_run_night(args)
     if args.command == "login":
         return cmd_login(args)
+    if args.command == "seed-demo":
+        return cmd_seed_demo(args)
 
     parser.print_help()
     return 1

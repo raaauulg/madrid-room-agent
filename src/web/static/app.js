@@ -28,9 +28,22 @@ const state = {
   pollTimer: null,
   lastPollWasRunning: false,
   detailListingId: null,
+  archMode: "full_night",
+  archNode: "harvest_market",
 };
 
 // --- Helpers ---
+
+function formatInt(value) {
+  return Number(value || 0).toLocaleString("es-ES");
+}
+
+function formatPct(part, whole) {
+  const num = Number(part || 0);
+  const den = Number(whole || 0);
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) return "0%";
+  return `${Math.round((num / den) * 100)}%`;
+}
 
 async function apiJson(url, options = {}) {
   const res = await fetch(url, {
@@ -109,6 +122,10 @@ function getListingField(item) {
   const isFavorite = Boolean(item.is_favorite);
   const isDiscarded = Boolean(item.is_discarded);
   const gotReply = Boolean(item.got_reply);
+  const priceValueScore = Number(item.price_value_score ?? item.priceValueScore ?? 0) || 0;
+  const locationScore = Number(item.location_score ?? item.locationScore ?? 0) || 0;
+  const roomQualityScore = Number(item.room_quality_score ?? item.roomQualityScore ?? 0) || 0;
+  const vibeScore = Number(item.vibe_score ?? item.vibeScore ?? 0) || 0;
 
   return {
     id,
@@ -129,6 +146,10 @@ function getListingField(item) {
     isFavorite,
     isDiscarded,
     gotReply,
+    priceValueScore,
+    locationScore,
+    roomQualityScore,
+    vibeScore,
   };
 }
 
@@ -146,6 +167,71 @@ function getScoreClass(score) {
   if (score >= 80) return "score-high";
   if (score >= 60) return "score-mid";
   return "score-low";
+}
+
+function getScoreFillClass(score) {
+  if (score >= 80) return "fill-high";
+  if (score >= 60) return "fill-mid";
+  return "fill-low";
+}
+
+function getSubScores(item) {
+  return [
+    { label: "Calidad/Precio", value: Math.max(0, Math.min(100, Math.round(item.priceValueScore || 0))) },
+    { label: "Ubicación", value: Math.max(0, Math.min(100, Math.round(item.locationScore || 0))) },
+    { label: "Habitación", value: Math.max(0, Math.min(100, Math.round(item.roomQualityScore || 0))) },
+    { label: "Convivencia", value: Math.max(0, Math.min(100, Math.round(item.vibeScore || 0))) },
+  ];
+}
+
+function renderSubScores(item, detailed = false) {
+  const scores = getSubScores(item);
+  if (!scores.some((s) => s.value > 0)) return "";
+
+  if (!detailed) {
+    return `
+      <div class="subscores-mini-grid" aria-label="Desglose de sub-puntuaciones">
+        ${scores
+          .map(
+            (s) => `
+          <div class="subscore-mini">
+            <div class="subscore-mini-head">
+              <span class="subscore-label">${escapeHtml(s.label)}</span>
+              <span class="subscore-value">${s.value}/100</span>
+            </div>
+            <div class="subscore-track" role="progressbar" aria-label="${escapeHtml(s.label)}" aria-valuenow="${s.value}" aria-valuemin="0" aria-valuemax="100">
+              <div class="subscore-fill ${getScoreFillClass(s.value)}" style="width: ${s.value}%;"></div>
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  return `
+    <section class="detail-subscores" aria-label="Desglose multimodal de sub-puntuaciones">
+      <h3 class="detail-subscores-title">Desglose Multimodal (Visión + Texto)</h3>
+      <div class="detail-subscores-list">
+        ${scores
+          .map(
+            (s) => `
+          <div class="subscore-detail-row">
+            <div class="subscore-detail-top">
+              <span class="subscore-detail-label">${escapeHtml(s.label)}</span>
+              <span class="subscore-detail-badge ${getScoreClass(s.value)}">${s.value}/100</span>
+            </div>
+            <div class="subscore-detail-track" role="progressbar" aria-label="${escapeHtml(s.label)}" aria-valuenow="${s.value}" aria-valuemin="0" aria-valuemax="100">
+              <div class="subscore-fill ${getScoreFillClass(s.value)}" style="width: ${s.value}%;"></div>
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+    </section>
+  `;
 }
 
 // --- Modern Web Guidance: Dialog Light-Dismiss Fallback & Form Controls Fallback ---
@@ -208,12 +294,18 @@ async function refreshStatus() {
 function renderStatus(data) {
   const kpis = data.kpis || {};
   const latestRun = kpis.latest_run || {};
+  const hasLatestRun = Boolean(kpis.latest_run && typeof kpis.latest_run === "object");
+  const isDemo = Boolean(data.demo_mode);
   const maxMsgs = Number(data.max_messages_per_night || 50);
   const sent = Number(kpis.messages_sent || 0);
 
   // Pills
   const pillApi = document.getElementById("pillApi");
-  if (data.env_configured) {
+  if (isDemo) {
+    pillApi.textContent = "Claude API: Modo Demo";
+    pillApi.className = "pill pill-ok";
+    document.getElementById("apiKeyAlert").classList.add("hidden");
+  } else if (data.env_configured) {
     pillApi.textContent = "Claude API: Configurada";
     pillApi.className = "pill pill-ok";
     document.getElementById("apiKeyAlert").classList.add("hidden");
@@ -224,7 +316,10 @@ function renderStatus(data) {
   }
 
   const pillBrowser = document.getElementById("pillBrowser");
-  if (data.browser_profile_ready) {
+  if (isDemo) {
+    pillBrowser.textContent = "Chrome (Idealista + Badi): Sesión Demo";
+    pillBrowser.className = "pill pill-ok";
+  } else if (data.browser_profile_ready) {
     pillBrowser.textContent = "Chrome (Idealista + Badi): Listo";
     pillBrowser.className = "pill pill-ok";
   } else {
@@ -267,14 +362,58 @@ function renderStatus(data) {
   const progressEl = document.getElementById("overnightProgress");
   progressEl.max = maxMsgs;
   progressEl.value = Math.min(sent, maxMsgs);
-  progressEl.textContent = `${sent} / ${maxMsgs}`;
-  document.getElementById("overnightProgressText").textContent = `${sent} / ${maxMsgs} mensajes enviados`;
+  progressEl.textContent = `${formatInt(sent)} / ${formatInt(maxMsgs)}`;
+  document.getElementById("overnightProgressText").textContent = `${formatInt(sent)} / ${formatInt(maxMsgs)} mensajes enviados`;
 
-  document.getElementById("kpiTotal").textContent = kpis.total_listings ?? 0;
-  document.getElementById("kpiEvaluated").textContent = kpis.evaluated_count ?? 0;
-  document.getElementById("kpiSent").textContent = sent;
-  document.getElementById("kpiPending").textContent = kpis.pending_1click ?? 0;
-  document.getElementById("kpiFavReplies").textContent = `${kpis.favorites ?? 0} / ${kpis.replies ?? 0}`;
+  document.getElementById("kpiTotal").textContent = formatInt(kpis.total_listings ?? 0);
+  document.getElementById("kpiEvaluated").textContent = formatInt(kpis.evaluated_count ?? 0);
+  document.getElementById("kpiSent").textContent = formatInt(sent);
+  document.getElementById("kpiPending").textContent = formatInt(kpis.pending_1click ?? 0);
+  document.getElementById("kpiFavReplies").textContent = `${formatInt(kpis.favorites ?? 0)} / ${formatInt(kpis.replies ?? 0)}`;
+
+  // 5-Stage LangGraph Conversion Funnel Strip
+  const funnelScraped = hasLatestRun && latestRun.total_scraped != null
+    ? Number(latestRun.total_scraped)
+    : Number(kpis.total_listings ?? 0);
+  const funnelHard = hasLatestRun && latestRun.passed_hard_filter != null
+    ? Number(latestRun.passed_hard_filter)
+    : Number(kpis.evaluated_count ?? 0);
+  const funnelTriage = hasLatestRun && latestRun.passed_triage != null
+    ? Number(latestRun.passed_triage)
+    : Number(kpis.evaluated_count ?? 0);
+  const funnelDeep = hasLatestRun && latestRun.deep_evaluated != null
+    ? Number(latestRun.deep_evaluated)
+    : Number(kpis.evaluated_count ?? 0);
+  const funnelOutreach = hasLatestRun && (latestRun.messages_sent != null || latestRun.messages_pending_1click != null)
+    ? Number(latestRun.messages_sent ?? 0) + Number(latestRun.messages_pending_1click ?? 0)
+    : Number(kpis.messages_sent ?? 0) + Number(kpis.pending_1click ?? 0);
+
+  document.getElementById("funnelScraped").textContent = formatInt(funnelScraped);
+  document.getElementById("funnelHard").textContent = formatInt(funnelHard);
+  document.getElementById("funnelTriage").textContent = formatInt(funnelTriage);
+  document.getElementById("funnelDeep").textContent = formatInt(funnelDeep);
+  document.getElementById("funnelOutreach").textContent = formatInt(funnelOutreach);
+
+  document.getElementById("funnelScrapedPct").textContent = funnelScraped > 0 ? "100%" : "0%";
+  document.getElementById("funnelHardPct").textContent = formatPct(funnelHard, funnelScraped);
+  document.getElementById("funnelTriagePct").textContent = formatPct(funnelTriage, funnelHard);
+  document.getElementById("funnelDeepPct").textContent = formatPct(funnelDeep, funnelTriage);
+  document.getElementById("funnelOutreachPct").textContent = formatPct(funnelOutreach, funnelDeep);
+
+  const funnelMeta = document.getElementById("funnelRunMeta");
+  if (funnelMeta) {
+    if (hasLatestRun && latestRun.run_id) {
+      const statusLabel = latestRun.status ? ` · ${latestRun.status}` : "";
+      funnelMeta.textContent = `Ejecución: ${latestRun.run_id}${statusLabel}`;
+    } else {
+      funnelMeta.textContent = "Totales acumulados";
+    }
+  }
+
+  const archDialog = document.getElementById("archDialog");
+  if (archDialog?.open) {
+    renderArchModal();
+  }
 }
 
 function startLivePolling() {
@@ -458,6 +597,8 @@ function renderRoomCard(raw) {
         </div>
 
         ${tagsHtml ? `<div class="vision-chips">${tagsHtml}</div>` : ""}
+
+        ${renderSubScores(item, false)}
 
         ${item.summary ? `<p class="card-summary">${escapeHtml(item.summary)}</p>` : ""}
 
@@ -674,6 +815,7 @@ function renderDetailModal(raw) {
           ${item.totalWithBills > item.price ? `<span class="price-bills">(~${item.totalWithBills} € con gastos)</span>` : ""}
         </div>
         ${item.visionTags.length ? `<div class="vision-chips">${item.visionTags.map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+        ${renderSubScores(item, true)}
         ${item.summary ? `<p class="card-summary">${escapeHtml(item.summary)}</p>` : ""}
         <div class="pros-cons">
           <div class="pros-box">
@@ -1060,6 +1202,280 @@ async function triggerBrowserLogin() {
   }
 }
 
+// --- Interactive LangGraph Architecture Modal ---
+
+const ARCH_MODES = {
+  full_night: {
+    nodes: [
+      "START",
+      "harvest_market",
+      "hard_filter",
+      "fast_triage",
+      "enrich_details",
+      "deep_multimodal_eval",
+      "draft_messages",
+      "dispatch_messages",
+      "finalize_run",
+      "END",
+    ],
+    edges: [
+      "START->harvest_market",
+      "harvest_market->hard_filter",
+      "hard_filter->fast_triage",
+      "fast_triage->enrich_details",
+      "enrich_details->deep_multimodal_eval",
+      "deep_multimodal_eval->draft_messages",
+      "draft_messages->dispatch_messages",
+      "dispatch_messages->finalize_run",
+      "finalize_run->END",
+    ],
+    defaultNode: "harvest_market",
+  },
+  scrape_and_eval_only: {
+    nodes: [
+      "START",
+      "harvest_market",
+      "hard_filter",
+      "fast_triage",
+      "enrich_details",
+      "deep_multimodal_eval",
+      "draft_messages",
+      "mark_pending_1click",
+      "finalize_run",
+      "END",
+    ],
+    edges: [
+      "START->harvest_market",
+      "harvest_market->hard_filter",
+      "hard_filter->fast_triage",
+      "fast_triage->enrich_details",
+      "enrich_details->deep_multimodal_eval",
+      "deep_multimodal_eval->draft_messages",
+      "draft_messages->mark_pending_1click",
+      "mark_pending_1click->finalize_run",
+      "finalize_run->END",
+    ],
+    defaultNode: "deep_multimodal_eval",
+  },
+  send_queued_only: {
+    nodes: ["START", "dispatch_messages", "finalize_run", "END"],
+    edges: [
+      "START->dispatch_messages",
+      "dispatch_messages->finalize_run",
+      "finalize_run->END",
+    ],
+    defaultNode: "dispatch_messages",
+  },
+};
+
+const ARCH_NODES = {
+  START: {
+    title: "START · _route_entry(state)",
+    tier: "Router Condicional",
+    tierCls: "",
+    desc: "Punto de entrada de StateGraph(NightAgentState). Evalúa state['mode'] para decidir si ejecuta el pipeline completo desde la ingesta multi-fuente o salta directamente a la cola de envío.",
+    module: "src/agent/graph.py · _route_entry()",
+    concurrency: "Síncrono · O(1) en memoria",
+    reads: "NightAgentState.mode, effective_filters, effective_settings",
+    writes: "Enruta a harvest_market o dispatch_messages",
+  },
+  harvest_market: {
+    title: "harvest_market",
+    tier: "Multi-Fuente · 0 LLM",
+    tierCls: "",
+    desc: "Recolecta anuncios desde múltiples conectores configurados en settings.yaml (Idealista MCP, Apify multi-portal, alertas de correo IMAP y navegador Chrome CDP), normaliza URLs canónicas y deduplica por fingerprint.",
+    module: "src/connectors/aggregator.py · harvest_all_sources()",
+    concurrency: "Asyncio · Paginación configurable + CaptchaDetectedError guard",
+    reads: "config/filters.yaml, config/settings.yaml",
+    writes: "listings (upsert_listing), night_runs (total_scraped, new_listings), events_log",
+  },
+  hard_filter: {
+    title: "hard_filter",
+    tier: "Determinista · 0 tokens",
+    tierCls: "",
+    desc: "Aplica reglas duras configuradas por el usuario (presupuesto máximo con gastos, fianza máxima, comisión de agencia, distritos excluidos y palabras clave de descarte) antes de invocar cualquier modelo de lenguaje.",
+    module: "src/agent/hard_filters.py · evaluate_hard_filters()",
+    concurrency: "Secuencial en memoria · < 1 ms por anuncio",
+    reads: "listings (WHERE hard_filter_passed IS NULL), filters.yaml",
+    writes: "listings (hard_filter_passed, hard_filter_reason), night_runs.passed_hard_filter",
+  },
+  fast_triage: {
+    title: "fast_triage",
+    tier: "Claude Haiku 5.5",
+    tierCls: "tier-haiku",
+    desc: "Triaje rápido estructurado con Pydantic BatchTriageOutput. Estima gastos reales, detecta incompatibilidades de perfil o comisiones ocultas y filtra candidatos antes de descargar detalles o imágenes.",
+    module: "src/agent/evaluator.py · run_fast_triage_batch()",
+    concurrency: "Lotes de 10 anuncios · Semáforo asyncio (4 en paralelo)",
+    reads: "listings (hard_filter_passed = 1 AND triage_passed IS NULL)",
+    writes: "listings (triage_passed, triage_score, real_total_eur), night_runs.passed_triage",
+  },
+  enrich_details: {
+    title: "enrich_details",
+    tier: "MCP + Chrome CDP",
+    tierCls: "",
+    desc: "Completa ficha completa, reglas de convivencia y URLs de galería usando primero Idealista MCP (sin fricción anti-bot) y completando fotos faltantes vía Chrome CDP bajo demanda. Re-valida filtros duros post-enriquecimiento.",
+    module: "src/connectors/idealista_mcp.py + src/sender/market_harvester.py",
+    concurrency: "Por candidato elegible · Pausa segura ante verificación humana",
+    reads: "listings (candidatos deep_eval sin detalle completo o sin fotos)",
+    writes: "listings (description, photo_urls_json, details_enriched), night_runs.captcha_paused",
+  },
+  deep_multimodal_eval: {
+    title: "deep_multimodal_eval",
+    tier: "Visión RAM + Sonnet 5.5",
+    tierCls: "tier-sonnet",
+    desc: "Descarga imágenes en RAM (tope 4 MB por imagen, sin escritura en disco), ejecuta inspección visual factual con Haiku Vision y puntúa con Claude Sonnet 5.5 generando nota global y 4 sub-scores (Calidad/Precio, Ubicación, Habitación, Convivencia).",
+    module: "src/agent/evaluator.py · evaluate_room_multimodal()",
+    concurrency: "Semáforo asyncio (_DEEP_EVAL_CONCURRENCY = 3) · Calibrado con ejemplos propios",
+    reads: "listings (candidatos enriquecidos), ejemplos recientes favoritos/descartados",
+    writes: "listings (deep_score, sub-scores, pros, cons, vision_tags, ai_summary), night_runs.deep_evaluated",
+  },
+  draft_messages: {
+    title: "draft_messages",
+    tier: "Claude Sonnet 5.5",
+    tierCls: "tier-sonnet",
+    desc: "Redacta mensajes personalizados en español adaptados al perfil configurado y los detalles reales de la habitación. Marca el top elegible en cola automática y deja la reserva ampliada lista en estado pending_1click.",
+    module: "src/agent/evaluator.py · draft_personalized_message()",
+    concurrency: "Semáforo asyncio (_DRAFT_CONCURRENCY = 4)",
+    reads: "listings (deep_evaluated = 1 AND deep_score >= min_score_to_draft), profile.yaml",
+    writes: "listings (draft_message, message_status: queued | pending_1click)",
+  },
+  mark_pending_1click: {
+    title: "mark_pending_1click",
+    tier: "Modo Solo Evaluar",
+    tierCls: "",
+    desc: "Rama condicional para scrape_and_eval_only o parada solicitada. Convierte la cola preparada en pending_1click para revisión y envío asistido en 1 clic desde el Dashboard sin automatizar el navegador.",
+    module: "src/agent/graph.py · mark_pending_1click_node()",
+    concurrency: "Transacción batch SQLite",
+    reads: "listings (message_status IN ('queued', 'pending_1click'))",
+    writes: "listings.message_status = 'pending_1click', night_runs.messages_pending_1click",
+  },
+  dispatch_messages: {
+    title: "dispatch_messages",
+    tier: "Playwright CDP · Anti-CAPTCHA",
+    tierCls: "",
+    desc: "Envía mensajes escalonados sobre la sesión de Chrome CDP con pausas aleatorias humanizadas y detección temprana de anuncios dados de baja o verificación humana. Ante CAPTCHA, pausa de inmediato y pasa el resto a pending_1click.",
+    module: "src/sender/message_dispatcher.py · dispatch_night_messages()",
+    concurrency: "Secuencial 1 a 1 · Pacing humanizado + tope duro 50/noche",
+    reads: "listings (queued / pending_1click ordenados por deep_score DESC), settings.yaml",
+    writes: "listings (message_status: sent | pending_1click | not_sendable), night_runs",
+  },
+  finalize_run: {
+    title: "finalize_run",
+    tier: "Cierre & Auditoría",
+    tierCls: "",
+    desc: "Consolida los contadores finales de NightAgentState en la tabla night_runs (status: completed | paused_captcha | stopped), registra la marca temporal de cierre y emite el resumen operativo en la consola.",
+    module: "src/agent/graph.py · finalize_run_node()",
+    concurrency: "Operación atómica única al término del grafo",
+    reads: "NightAgentState completo",
+    writes: "night_runs (status, finished_at, métricas de embudo), events_log",
+  },
+  END: {
+    title: "END",
+    tier: "Estado Terminal",
+    tierCls: "",
+    desc: "Finalización limpia del StateGraph compilado. El controlador NightRunManager libera el bloqueo de ejecución para permitir nuevas ejecuciones manuales o programadas por APScheduler.",
+    module: "langgraph.graph.END",
+    concurrency: "Terminal",
+    reads: "Estado final consolidado en SQLite WAL",
+    writes: "NightRunManager.is_running = False",
+  },
+};
+
+function renderArchModal() {
+  const modeConfig = ARCH_MODES[state.archMode] || ARCH_MODES.full_night;
+  const activeNodes = new Set(modeConfig.nodes);
+  const activeEdges = new Set(modeConfig.edges);
+
+  if (!ARCH_NODES[state.archNode]) {
+    state.archNode = modeConfig.defaultNode;
+  }
+
+  document.querySelectorAll(".arch-mode-btn").forEach((btn) => {
+    const isMatch = btn.dataset.archMode === state.archMode;
+    btn.classList.toggle("active", isMatch);
+    btn.setAttribute("aria-pressed", String(isMatch));
+  });
+
+  document.querySelectorAll("#archGraphSvg .arch-node").forEach((nodeEl) => {
+    const nodeId = nodeEl.dataset.archNode;
+    const isActive = activeNodes.has(nodeId);
+    const isSelected = nodeId === state.archNode;
+    nodeEl.classList.toggle("is-active", isActive);
+    nodeEl.classList.toggle("is-dimmed", !isActive);
+    nodeEl.classList.toggle("is-selected", isSelected);
+  });
+
+  document.querySelectorAll("#archGraphSvg .arch-edge").forEach((edgeEl) => {
+    const edgeId = edgeEl.dataset.archEdge;
+    const isActive = activeEdges.has(edgeId);
+    edgeEl.classList.toggle("is-active", isActive);
+    edgeEl.classList.toggle("is-dimmed", !isActive);
+  });
+
+  const info = ARCH_NODES[state.archNode] || ARCH_NODES.harvest_market;
+  document.getElementById("archNodeTitle").textContent = info.title;
+  const tierEl = document.getElementById("archNodeTier");
+  tierEl.textContent = info.tier;
+  tierEl.className = `arch-tier-badge ${info.tierCls || ""}`.trim();
+  document.getElementById("archNodeDesc").textContent = info.desc;
+  document.getElementById("archNodeModule").textContent = info.module;
+  document.getElementById("archNodeConcurrency").textContent = info.concurrency;
+  document.getElementById("archNodeReads").textContent = info.reads;
+  document.getElementById("archNodeWrites").textContent = info.writes;
+
+  const kpis = state.status?.kpis || {};
+  const latestRun = kpis.latest_run || {};
+  const stateChips = [
+    {
+      key: "run_id / mode",
+      val: `${latestRun.run_id || "run_local"} · ${state.archMode}`,
+    },
+    {
+      key: "effective_filters",
+      val: "config/filters.yaml (activo)",
+    },
+    {
+      key: "scraped / new_count",
+      val: `${formatInt(latestRun.total_scraped ?? kpis.total_listings ?? 0)} / ${formatInt(latestRun.new_listings ?? 0)}`,
+    },
+    {
+      key: "hard_passed / triage",
+      val: `${formatInt(latestRun.passed_hard_filter ?? 0)} / ${formatInt(latestRun.passed_triage ?? 0)}`,
+    },
+    {
+      key: "deep_evaluated / drafted",
+      val: `${formatInt(latestRun.deep_evaluated ?? kpis.evaluated_count ?? 0)} / ${formatInt((latestRun.messages_sent ?? 0) + (latestRun.messages_pending_1click ?? kpis.pending_1click ?? 0))}`,
+    },
+    {
+      key: "messages_sent",
+      val: formatInt(latestRun.messages_sent ?? kpis.messages_sent ?? 0),
+    },
+    {
+      key: "captcha_paused",
+      val: String(Boolean(latestRun.captcha_paused)),
+    },
+  ];
+
+  const chipsEl = document.getElementById("archStateChips");
+  if (chipsEl) {
+    chipsEl.innerHTML = stateChips
+      .map(
+        (c) => `
+        <div class="arch-chip">
+          <span class="arch-chip-key">${escapeHtml(c.key)}</span>
+          <span class="arch-chip-val">${escapeHtml(c.val)}</span>
+        </div>
+      `
+      )
+      .join("");
+  }
+}
+
+function openArchModal() {
+  renderArchModal();
+  document.getElementById("archDialog")?.showModal();
+}
+
 // --- Bootstrapping ---
 
 function bindEvents() {
@@ -1067,9 +1483,11 @@ function bindEvents() {
   const configDialog = document.getElementById("configDialog");
   const detailDialog = document.getElementById("detailDialog");
   const customSearchDialog = document.getElementById("customSearchDialog");
+  const archDialog = document.getElementById("archDialog");
   initLightDismissFallback(configDialog);
   initLightDismissFallback(detailDialog);
   initLightDismissFallback(customSearchDialog);
+  initLightDismissFallback(archDialog);
 
   document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1083,7 +1501,38 @@ function bindEvents() {
   document.getElementById("btnOpenCustomSearch")?.addEventListener("click", () => {
     customSearchDialog?.showModal();
   });
+  document.getElementById("btnOpenArch")?.addEventListener("click", openArchModal);
   document.getElementById("customSearchForm")?.addEventListener("submit", submitCustomSearch);
+
+  // LangGraph Architecture Modal interactions
+  document.querySelectorAll(".arch-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextMode = btn.dataset.archMode;
+      if (!ARCH_MODES[nextMode]) return;
+      state.archMode = nextMode;
+      const modeNodes = ARCH_MODES[nextMode].nodes;
+      if (!modeNodes.includes(state.archNode)) {
+        state.archNode = ARCH_MODES[nextMode].defaultNode;
+      }
+      renderArchModal();
+    });
+  });
+
+  document.querySelectorAll("#archGraphSvg .arch-node").forEach((nodeEl) => {
+    const selectNode = () => {
+      const nodeId = nodeEl.dataset.archNode;
+      if (!ARCH_NODES[nodeId]) return;
+      state.archNode = nodeId;
+      renderArchModal();
+    };
+    nodeEl.addEventListener("click", selectNode);
+    nodeEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectNode();
+      }
+    });
+  });
   document.getElementById("btnOpenConfigFromAlert").addEventListener("click", openConfigModal);
   document.getElementById("btnRunFullNight").addEventListener("click", () => triggerRun("full_night"));
   document.getElementById("btnRunScrapeEval").addEventListener("click", () => triggerRun("scrape_and_eval_only"));
