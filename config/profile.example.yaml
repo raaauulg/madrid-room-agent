@@ -1,0 +1,19 @@
+name: "Alex"
+age: 26
+gender: "indiferente"
+occupation: "Ingeniero/a de Software"
+work_modality: "Modelo híbrido (oficina y teletrabajo)"
+income_stability: "Contrato indefinido con solvencia demostrable"
+move_in_target: "Próximo mes (fecha flexible)"
+intended_stay: "6 a 12 meses (estancia media/larga flexible)"
+lifestyle:
+  smoker: false
+  has_pets: false
+  vibe: "Ambiente tranquilo, limpio, ordenado y respetuoso con la convivencia"
+contact_phone: "+34 600 000 000"
+custom_instructions_for_message: >
+  Escribe un mensaje corto, educado y directo en español (máximo 450 caracteres)
+  presentando brevemente al candidato con los datos reales de profile.yaml (nombre,
+  edad, ocupación, estancia prevista y convivencia tranquila), preguntando por la
+  disponibilidad de la habitación y la posibilidad de concertar una visita, y
+  ofreciendo contacto directo por WhatsApp o teléfono.

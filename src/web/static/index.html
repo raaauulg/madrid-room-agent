@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- MANDATORY: Declare support for both light and dark themes -->
+  <meta name="color-scheme" content="light dark">
+  <title>Madrid Room Agent — Centro de Control</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header & Quick Setup Banner -->
+    <header class="topbar">
+      <div class="topbar-title-row">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">M</div>
+          <div>
+            <h1>Madrid Room Agent</h1>
+            <p class="subtitle">Centro de Control Nocturno y Matutino · Búsqueda Inteligente de Habitación</p>
+          </div>
+        </div>
+
+        <div class="status-pills" aria-label="Estado de conexiones">
+          <span id="pillApi" class="pill pill-warn">Claude API: Comprobando...</span>
+          <span id="pillBrowser" class="pill pill-warn">Chrome (Idealista + Badi): Comprobando...</span>
+          <span id="pillAgent" class="pill pill-idle">Estado del Agente: En espera</span>
+        </div>
+      </div>
+
+      <div class="setup-banner">
+        <div class="setup-steps">
+          <button type="button" id="btnLoginIdealista" class="btn btn-secondary">
+            1. Abrir Chrome Normal (Idealista + Badi)
+          </button>
+          <button type="button" id="btnOpenConfig" class="btn btn-secondary">
+            2. Configurar Filtros y Perfil
+          </button>
+          <button type="button" id="btnOpenCustomSearch" class="btn btn-secondary">
+            + Búsqueda Aparte
+          </button>
+        </div>
+
+        <div class="run-actions">
+          <button type="button" id="btnRunFullNight" class="btn btn-primary">
+            Lanzar Noche Completa (Scrape + Top 50 Mensajes)
+          </button>
+          <button type="button" id="btnRunScrapeEval" class="btn btn-outline">
+            Solo Escanear y Evaluar
+          </button>
+          <button type="button" id="btnRunSendQueued" class="btn btn-outline">
+            Enviar Cola Pendiente
+          </button>
+          <button type="button" id="btnStopRun" class="btn btn-danger hidden">
+            Detener
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- CAPTCHA Alert Banner -->
+      <div id="captchaAlert" class="alert-banner alert-warning hidden" role="alert">
+        <div>
+          <strong>Verificación humana detectada:</strong>
+          Idealista solicitó verificación humana: el agente pausó el envío automático de forma segura. Puedes enviar los restantes en 1 clic abajo.
+        </div>
+        <button type="button" id="btnFilterPendingFromAlert" class="btn btn-sm btn-secondary">
+          Ver Pendientes 1-Click
+        </button>
+      </div>
+
+      <!-- Missing API Key Alert Banner -->
+      <div id="apiKeyAlert" class="alert-banner alert-info hidden" role="status">
+        <div>
+          <strong>Falta tu clave de Claude API:</strong>
+          Configura <code>ANTHROPIC_API_KEY</code> en 30 segundos para activar el triaje con Haiku y la evaluación visual con Sonnet.
+        </div>
+        <button type="button" id="btnOpenConfigFromAlert" class="btn btn-sm btn-primary">
+          Pegar Clave API
+        </button>
+      </div>
+
+      <!-- KPI Strip & Overnight Progress Bar -->
+      <section class="kpi-section" aria-label="Métricas de la jornada">
+        <div class="progress-panel">
+          <div class="progress-header">
+            <label for="overnightProgress" class="progress-label">
+              Progreso de contactos nocturnos
+            </label>
+            <span id="overnightProgressText" class="progress-value">0 / 50 mensajes enviados</span>
+          </div>
+          <progress id="overnightProgress" max="50" value="0">0%</progress>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">Mercado Escaneado</span>
+            <strong id="kpiTotal" class="kpi-num">0</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Evaluadas con Claude (Visión + Texto)</span>
+            <strong id="kpiEvaluated" class="kpi-num">0</strong>
+          </article>
+          <article class="kpi-card kpi-highlight-green">
+            <span class="kpi-label">Mensajes Enviados</span>
+            <strong id="kpiSent" class="kpi-num">0</strong>
+          </article>
+          <article class="kpi-card kpi-highlight-amber">
+            <span class="kpi-label">Pendientes 1-Click</span>
+            <strong id="kpiPending" class="kpi-num">0</strong>
+          </article>
+          <article class="kpi-card kpi-highlight-brand">
+            <span class="kpi-label">Favoritas / Respuestas</span>
+            <strong id="kpiFavReplies" class="kpi-num">0 / 0</strong>
+          </article>
+        </div>
+      </section>
+
+      <!-- Filter Bar -->
+      <section class="filter-bar" aria-label="Filtros de habitaciones">
+        <div class="filter-group">
+          <label for="filterStatus">Estado</label>
+          <select id="filterStatus">
+            <option value="all">Todos</option>
+            <option value="sent">Enviados</option>
+            <option value="pending_1click">Pendientes 1-Click</option>
+            <option value="not_sendable">No enviables</option>
+            <option value="top80">Top &ge; 80</option>
+            <option value="favorites">Favoritos</option>
+            <option value="replies">Con Respuesta</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterZone">Distrito</label>
+          <select id="filterZone">
+            <option value="">Todos los distritos</option>
+          </select>
+        </div>
+
+        <div class="filter-group filter-range">
+          <div class="range-header">
+            <label for="filterMinScore">Nota mínima</label>
+            <span id="filterMinScoreVal" class="range-badge">0</span>
+          </div>
+          <input type="range" id="filterMinScore" min="0" max="100" step="5" value="0">
+        </div>
+
+        <div class="filter-group filter-search">
+          <label for="filterSearch">Buscar en título, resumen o zona</label>
+          <input type="search" id="filterSearch" placeholder="Ej. terraza, metro, Chamberí, escritorio...">
+        </div>
+
+        <div class="filter-group filter-check">
+          <label class="checkbox-label" for="filterIncludeDiscarded">
+            <input type="checkbox" id="filterIncludeDiscarded" class="brand-checkbox">
+            <span>Incluir descartados</span>
+          </label>
+        </div>
+
+        <div class="filter-meta">
+          <span id="resultsCount">0 habitaciones</span>
+          <button type="button" id="btnRefreshListings" class="btn btn-sm btn-outline" title="Recargar lista">
+            Actualizar
+          </button>
+        </div>
+      </section>
+
+      <!-- Rich Room Cards Grid -->
+      <section id="listingsSection" aria-label="Habitaciones evaluadas">
+        <div id="listingsGrid" class="listings-grid"></div>
+        <div id="emptyState" class="empty-state hidden">
+          <h2>Aún no hay habitaciones que coincidan con estos filtros</h2>
+          <p>
+            Si acabas de abrir el panel, pulsa <strong>Solo Escanear y Evaluar</strong> o
+            <strong>Lanzar Noche Completa</strong> para empezar a descubrir habitaciones en Madrid.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Collapsible Live Console Drawer -->
+    <aside class="console-wrapper" aria-label="Consola en directo del agente">
+      <details id="consoleDrawer" class="console-drawer">
+        <summary class="console-summary">
+          <div class="console-summary-left">
+            <span class="console-dot" id="consoleLiveDot" aria-hidden="true"></span>
+            <span>Consola en Vivo del Agente</span>
+            <span id="consoleLatestEvent" class="console-latest-preview">Listo para empezar</span>
+          </div>
+          <span class="console-toggle-hint">Mostrar / Ocultar logs</span>
+        </summary>
+        <div class="console-body">
+          <div id="consoleEvents" class="console-events" role="log" aria-live="polite"></div>
+        </div>
+      </details>
+    </aside>
+  </div>
+
+  <!-- Configuration Modal (MANDATORY: closedby="any" + open with showModal()) -->
+  <dialog id="configDialog" closedby="any" aria-labelledby="configDialogTitle" class="modal-dialog modal-lg">
+    <form id="configForm" method="dialog" class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <h2 id="configDialogTitle">Configurar Filtros, Perfil y Claves API</h2>
+          <p class="dialog-subtitle">Los cambios se guardan directamente en tus YAML y <code>.env</code> locales.</p>
+        </div>
+        <button type="button" class="btn-icon" data-close-dialog="configDialog" aria-label="Cerrar configuración">
+          &times;
+        </button>
+      </header>
+
+      <div class="dialog-body config-sections">
+        <!-- API Keys -->
+        <fieldset class="config-card">
+          <legend>Claves API (.env)</legend>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="cfgAnthropicKey">Anthropic API Key (Claude)</label>
+              <input type="password" id="cfgAnthropicKey" placeholder="sk-ant-api03-... (dejar vacío para mantener la actual)" autocomplete="off">
+              <small id="cfgAnthropicStatus" class="field-hint"></small>
+            </div>
+            <div class="field">
+              <label for="cfgApifyToken">Apify API Token (opcional, multi-portal)</label>
+              <input type="password" id="cfgApifyToken" placeholder="apify_api_... (opcional)" autocomplete="off">
+              <small id="cfgApifyStatus" class="field-hint"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Budget -->
+        <fieldset class="config-card">
+          <legend>Presupuesto Mensual</legend>
+          <div class="form-grid-4">
+            <div class="field">
+              <label for="cfgMaxMonthly">Máximo alquiler (€/mes)</label>
+              <input type="number" id="cfgMaxMonthly" min="100" max="3000" step="10">
+            </div>
+            <div class="field">
+              <label for="cfgMaxTotalBills">Máximo real con gastos (€)</label>
+              <input type="number" id="cfgMaxTotalBills" min="100" max="3500" step="10">
+            </div>
+            <div class="field">
+              <label for="cfgMinMonthly">Mínimo (€/mes)</label>
+              <input type="number" id="cfgMinMonthly" min="0" max="2000" step="10">
+            </div>
+            <div class="field">
+              <label for="cfgMaxDeposit">Fianza máxima (meses)</label>
+              <input type="number" id="cfgMaxDeposit" min="0" max="6" step="1">
+            </div>
+          </div>
+          <div class="checkbox-row">
+            <label class="checkbox-label" for="cfgRejectAgency">
+              <input type="checkbox" id="cfgRejectAgency" class="brand-checkbox">
+              <span>Rechazar anuncios con comisión de agencia</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Madrid Districts -->
+        <fieldset class="config-card">
+          <legend>Distritos Preferidos de Madrid</legend>
+          <p class="field-hint">Marca los distritos principales a priorizar en el escaneo y puntuación.</p>
+          <div id="cfgDistrictsGrid" class="districts-grid"></div>
+          <div class="field mt-sm">
+            <label for="cfgAcceptableDistricts">Distritos aceptables (separados por coma)</label>
+            <input type="text" id="cfgAcceptableDistricts" placeholder="Ciudad Lineal, Latina, Carabanchel...">
+          </div>
+        </fieldset>
+
+        <!-- Room Must-Haves -->
+        <fieldset class="config-card">
+          <legend>Requisitos de la Habitación</legend>
+          <div class="checkbox-grid">
+            <label class="checkbox-label" for="cfgMustWindow">
+              <input type="checkbox" id="cfgMustWindow" class="brand-checkbox">
+              <span>Ventana obligatoria</span>
+            </label>
+            <label class="checkbox-label" for="cfgPreferExterior">
+              <input type="checkbox" id="cfgPreferExterior" class="brand-checkbox">
+              <span>Priorizar luz exterior</span>
+            </label>
+            <label class="checkbox-label" for="cfgNeedDesk">
+              <input type="checkbox" id="cfgNeedDesk" class="brand-checkbox">
+              <span>Escritorio o espacio para teletrabajo</span>
+            </label>
+            <label class="checkbox-label" for="cfgDoubleBed">
+              <input type="checkbox" id="cfgDoubleBed" class="brand-checkbox">
+              <span>Preferible cama doble</span>
+            </label>
+            <label class="checkbox-label" for="cfgPrivateBath">
+              <input type="checkbox" id="cfgPrivateBath" class="brand-checkbox">
+              <span>Bonus si tiene baño privado</span>
+            </label>
+            <label class="checkbox-label" for="cfgAllowCouples">
+              <input type="checkbox" id="cfgAllowCouples" class="brand-checkbox">
+              <span>Necesito que acepten parejas</span>
+            </label>
+            <label class="checkbox-label" for="cfgPetsAllowed">
+              <input type="checkbox" id="cfgPetsAllowed" class="brand-checkbox">
+              <span>Necesito que acepten mascotas</span>
+            </label>
+            <label class="checkbox-label" for="cfgSmokingAllowed">
+              <input type="checkbox" id="cfgSmokingAllowed" class="brand-checkbox">
+              <span>Permitido fumar</span>
+            </label>
+          </div>
+          <div class="field mt-sm">
+            <label for="cfgExcludeKeywords">Palabras de descarte inmediato (separadas por coma)</label>
+            <input type="text" id="cfgExcludeKeywords" placeholder="sin ventana, solo chicas, traspaso">
+          </div>
+        </fieldset>
+
+        <!-- Tenant Profile -->
+        <fieldset class="config-card">
+          <legend>Tu Perfil de Inquilino (para Claude y mensajes)</legend>
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="cfgName">Nombre</label>
+              <input type="text" id="cfgName">
+            </div>
+            <div class="field">
+              <label for="cfgAge">Edad</label>
+              <input type="number" id="cfgAge" min="18" max="99">
+            </div>
+            <div class="field">
+              <label for="cfgGender">Género</label>
+              <select id="cfgGender">
+                <option value="chico">Chico</option>
+                <option value="chica">Chica</option>
+                <option value="otro">Otro</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfgOccupation">Profesión / Estudios</label>
+              <input type="text" id="cfgOccupation">
+            </div>
+            <div class="field">
+              <label for="cfgWorkModality">Modalidad laboral</label>
+              <input type="text" id="cfgWorkModality">
+            </div>
+            <div class="field">
+              <label for="cfgPhone">Teléfono / WhatsApp (opcional)</label>
+              <input type="text" id="cfgPhone" placeholder="+34 6...">
+            </div>
+          </div>
+          <div class="form-grid-2 mt-sm">
+            <div class="field">
+              <label for="cfgIncome">Solvencia / Contrato</label>
+              <input type="text" id="cfgIncome">
+            </div>
+            <div class="field">
+              <label for="cfgStay">Estancia prevista</label>
+              <input type="text" id="cfgStay">
+            </div>
+          </div>
+          <div class="field mt-sm">
+            <label for="cfgVibe">Estilo de convivencia</label>
+            <input type="text" id="cfgVibe">
+          </div>
+          <div class="field mt-sm">
+            <label for="cfgMsgInstructions">Instrucciones para redactar el mensaje</label>
+            <textarea id="cfgMsgInstructions" rows="3"></textarea>
+          </div>
+        </fieldset>
+
+        <!-- Night Operations & Messaging -->
+        <fieldset class="config-card">
+          <legend>Operación Nocturna y Límite de Mensajes</legend>
+          <div class="form-grid-4">
+            <div class="field">
+              <label for="cfgMaxMessages">Máx. mensajes/noche</label>
+              <input type="number" id="cfgMaxMessages" min="1" max="50" value="50">
+            </div>
+            <div class="field">
+              <label for="cfgMinScoreSend">Nota mínima para enviar</label>
+              <input type="number" id="cfgMinScoreSend" min="0" max="100" value="70">
+            </div>
+            <div class="field">
+              <label for="cfgCronHour">Hora auto-inicio (0-23)</label>
+              <input type="number" id="cfgCronHour" min="0" max="23" placeholder="1">
+            </div>
+            <div class="field">
+              <label for="cfgCronMinute">Minuto auto-inicio</label>
+              <input type="number" id="cfgCronMinute" min="0" max="59" placeholder="30">
+            </div>
+          </div>
+          <div class="radio-row mt-sm">
+            <span class="radio-group-label">Modo de envío:</span>
+            <label class="checkbox-label" for="cfgModeAuto">
+              <input type="radio" id="cfgModeAuto" name="cfgMessagingMode" value="auto_hybrid">
+              <span>Auto Híbrido (envía hasta el límite y pasa a 1-Click si hay CAPTCHA)</span>
+            </label>
+            <label class="checkbox-label" for="cfgModeManual">
+              <input type="radio" id="cfgModeManual" name="cfgMessagingMode" value="manual_1click">
+              <span>Solo 1-Click Manual (redacta sin pulsar enviar)</span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="configDialog">Cancelar</button>
+        <button type="submit" id="btnSaveConfig" class="btn btn-primary">Guardar Configuración</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Listing Detail & Gallery Modal (MANDATORY: closedby="any" + open with showModal()) -->
+  <dialog id="detailDialog" closedby="any" aria-labelledby="detailDialogTitle" class="modal-dialog modal-xl">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <h2 id="detailDialogTitle">Detalle de Habitación</h2>
+          <p id="detailSubtitle" class="dialog-subtitle"></p>
+        </div>
+        <button type="button" class="btn-icon" data-close-dialog="detailDialog" aria-label="Cerrar detalle">
+          &times;
+        </button>
+      </header>
+      <div id="detailDialogBody" class="dialog-body"></div>
+      <footer class="dialog-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog="detailDialog">Cerrar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="customSearchDialog" closedby="any" aria-labelledby="customSearchDialogTitle" class="modal-dialog modal-lg">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div>
+          <h2 id="customSearchDialogTitle">Búsqueda Aparte (Ad-Hoc)</h2>
+          <p class="dialog-subtitle">Lanza una búsqueda puntual sin sobrescribir tu configuración nocturna.</p>
+        </div>
+        <button type="button" class="btn-icon" data-close-dialog="customSearchDialog" aria-label="Cerrar">✕</button>
+      </header>
+      <form id="customSearchForm" class="dialog-body">
+        <div class="config-card">
+          <label class="field" for="csPromptText">
+            <span>Describe qué quieres buscar ahora</span>
+            <textarea id="csPromptText" rows="3" placeholder="Ej: Busca en Malasaña y Chueca hasta 780€, con baño propio o cama doble, para entrar este fin de semana..."></textarea>
+          </label>
+          <div class="field-grid">
+            <label class="field" for="csZones">
+              <span>Zonas extra o específicas (separadas por coma)</span>
+              <input id="csZones" type="text" placeholder="Ej: Malasaña, Chueca, Trafalgar" />
+            </label>
+            <label class="field" for="csMaxPrice">
+              <span>Precio máximo puntual (€/mes)</span>
+              <input id="csMaxPrice" type="number" min="200" max="3000" step="10" placeholder="Opcional (usa tu filtro si se deja vacío)" />
+            </label>
+            <label class="field" for="csMaxPages">
+              <span>Páginas por zona (1-10)</span>
+              <input id="csMaxPages" type="number" min="1" max="10" value="3" />
+            </label>
+          </div>
+          <label class="field" for="csCustomUrls">
+            <span>Enlaces directos de Idealista / Badi (opcional, uno por línea)</span>
+            <textarea id="csCustomUrls" rows="3" placeholder="https://www.idealista.com/inmueble/..."></textarea>
+          </label>
+          <fieldset class="field">
+            <legend>¿Qué hacer con los resultados?</legend>
+            <label class="radio-option">
+              <input type="radio" name="csSendMessages" id="csSendNo" value="false" checked />
+              <span>Solo analizar y evaluar (leer página completa + fotos con Claude)</span>
+            </label>
+            <label class="radio-option">
+              <input type="radio" name="csSendMessages" id="csSendYes" value="true" />
+              <span>Analizar y enviar mensajes automáticamente (hasta el tope diario)</span>
+            </label>
+          </fieldset>
+        </div>
+        <footer class="dialog-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog="customSearchDialog">Cancelar</button>
+          <button type="submit" id="btnLaunchCustomSearch" class="btn btn-primary">Lanzar Búsqueda Aparte</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

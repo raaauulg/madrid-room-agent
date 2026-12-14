@@ -1,0 +1,1 @@
+"""Madrid Room Agent package."""

@@ -1,0 +1,26 @@
+summary: >
+  Plantilla de ejemplo de preferencias visuales y de convivencia para el agente:
+  habitaciones luminosas y funcionales con escritorio para teletrabajo, mobiliario
+  moderno o bien cuidado, cocina y baños reformados y buena conexión con transporte público.
+style_dna:
+- Espacios limpios, luminosos y ordenados con iluminación natural o buena luz artificial
+- Zona de escritorio cómoda y ergonómica apta para trabajo híbrido o estudio
+- Mobiliario moderno y funcional en buen estado (armario amplio y cama confortable)
+- Cocina equipada y baños reformados, bien ventilados y con mantenimiento cuidado
+- Pisos con salón o zonas comunes agradables y aire acondicionado o calefacción
+accepted_tradeoffs:
+- Habitaciones de tamaño compacto (8-10 m²) si cuentan con escritorio y buen almacenaje
+- Ventanas a patio interior tranquilo si el piso está reformado y bien iluminado
+- Pisos compartidos de 3 a 5 habitaciones con buena proporción de baños por inquilino
+preferred_micro_zones:
+- Entornos residenciales bien comunicados por Metro o Cercanías con comercio de barrio
+- Eje Centro / Chamberí / Retiro / Arganzuela y zonas próximas a nodos de transporte
+scoring_calibration_rules:
+- Puntuar 85-92 si combina habitación funcional con escritorio, reforma cuidada, buena
+  conexión de transporte y encaje total con presupuesto y fechas de filters.yaml
+- Mantener en 75-84 opciones correctas con ligeros compromisos (p. ej., habitación compacta
+  o vista a patio) siempre que cocina y baños estén en buen estado
+- Otorgar bonus de +2 a +5 por luz exterior, baño privado, salón amplio, terraza o
+  ausencia de honorarios de agencia
+- Penalizar con fuerza (-10 a -20) ante humedad, mobiliario muy deteriorado, ausencia de
+  ventana o incumplimiento claro de presupuesto, zona o estancia mínima

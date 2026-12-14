@@ -1,0 +1,50 @@
+city: Madrid
+commute_target: "Centro / Nuevos Ministerios (ejemplo)"
+budget:
+  max_monthly_eur: 650
+  max_total_with_bills_eur: 650
+  min_monthly_eur: 350
+  reject_agency_fee: false
+  prefer_no_agency_fee_bonus: true
+  max_deposit_months: 1
+zones:
+  preferred:
+  - Centro
+  - Chamberí
+  - Retiro
+  - Arganzuela
+  acceptable:
+  - Salamanca
+  - Tetuán
+  - Chamartín
+  - Moncloa-Aravaca
+  excluded: []
+room_requirements:
+  must_have_window: true
+  prefer_exterior_light: true
+  prefer_spacious_room: true
+  need_desk_or_space_for_desk: true
+  prefer_double_bed: true
+  private_bathroom_bonus: true
+  high_bathroom_per_tenant_ratio_bonus: true
+  living_room_bonus: true
+  renovated_bonus: true
+  allow_couples_needed: false
+  pets_allowed_needed: false
+  smoking_allowed_needed: false
+vibe_and_flatmates:
+  flatmate_count_preference: Indiferente
+  prefer_professionals_or_students: true
+  require_visits_friendly: false
+  prefer_quiet_respectful_atmosphere: true
+move_in:
+  earliest_date: "Inmediata / próximo mes"
+  checkout_flexibility: "Flexible"
+  require_immediate_availability: true
+  min_stay_months_ok: 3
+  prefer_flexible_stay: true
+  avoid_mandatory_long_stay: false
+  reject_mandatory_min_stay_months_gte: 12
+hard_exclude_keywords:
+- sin ventana
+- traspaso

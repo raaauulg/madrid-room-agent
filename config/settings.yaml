@@ -1,0 +1,33 @@
+models:
+  triage_model: claude-haiku-5-5
+  vision_model: claude-haiku-5-5
+  deep_model: claude-sonnet-5-5
+  fallback_model: claude-opus-5-5
+market_scraping:
+  enable_claude_remote_mcp: true
+  idealista_remote_mcp_url: https://mcp-app.idealista.com/claude/v1/mcp
+  enable_apify_mcp: true
+  apify_mcp_url: https://mcp.apify.com
+  enable_browser_harvester: true
+  enable_email_alerts: false
+  max_pages_per_zone: 8
+  deep_evaluate_limit: 250
+  fetch_listing_photos: true
+  max_photos_per_listing: 15
+messaging:
+  max_messages_per_night: 50
+  max_drafts_to_prepare: 150
+  min_score_to_send: 60
+  min_score_to_draft: 60
+  mode: auto_hybrid
+  min_delay_seconds: 95
+  max_delay_seconds: 210
+  batch_size_before_rest: 10
+  batch_rest_seconds: 420
+schedule:
+  auto_start_cron_hour: 1
+  auto_start_cron_minute: 30
+browser:
+  use_normal_chrome_cdp: true
+  cdp_url: http://127.0.0.1:9222
+  chrome_executable: ''
